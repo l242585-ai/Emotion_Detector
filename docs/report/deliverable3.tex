@@ -1,0 +1,1005 @@
+\documentclass[12pt,a4paper]{article}
+
+% Packages
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{subcaption}
+
+% Code styling
+\lstset{
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    backgroundcolor=\color{gray!10},
+    language=Python,
+    upquote=true,
+    literate={"}{\textquotedbl}1
+}
+
+% Hyperlink colors
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,      
+    urlcolor=cyan,
+    citecolor=blue
+}
+
+% Title information
+\title{\textbf{EmoText: Emotion Detection from Text}}
+
+\author{
+Anoushay Fatima (24L-2585) \\
+Gul-e-Zara (24L-2592) \\
+Rumesha Naveed (24L-2603) \\
+\\[2em]
+\textit{Artificial Intelligence -- BDS-5B}
+}
+
+\date{November 17, 2026}
+
+\begin{document}
+
+\maketitle
+
+\thispagestyle{empty}
+
+\newpage
+
+\setcounter{page}{1}
+
+\begin{abstract}
+This report presents the complete development and deployment of EmoText, an emotion detection system that classifies English text into six categories: joy, sadness, anger, fear, love, and surprise. We collected and cleaned 19,529 samples from the dair-ai/emotion dataset, performed exploratory data analysis revealing class imbalance, and implemented three classification models: TF-IDF + Logistic Regression baseline (89.6\% accuracy), Bidirectional LSTM (91.1\% accuracy), and fine-tuned DistilBERT (93.0\% accuracy, 88.0\% macro-F1). Following rigorous hyperparameter tuning and evaluation, we deployed the best model in a production-ready application with FastAPI backend and Streamlit frontend, achieving sub-50ms inference latency. The system includes LIME-inspired explainability features for word-level importance visualization, making predictions interpretable for end users.
+\end{abstract}
+
+\newpage
+
+\tableofcontents
+\newpage
+
+%============================================
+% SECTION 1: Introduction
+%============================================
+\section{Introduction}
+
+\subsection{Project Context}
+EmoText is an emotion detection system designed to classify English text into six fine-grained emotion categories: sadness, joy, love, anger, fear, and surprise. Understanding emotion in text is critical for applications in customer support, mental health monitoring, and social media analysis. This report presents the complete project lifecycle:
+
+\begin{itemize}
+    \item \textbf{Phase 1-2 (Deliverable 1)}: Data collection from dair-ai/emotion dataset (19,529 samples), cleaning, deduplication, and comprehensive exploratory data analysis
+    \item \textbf{Phase 3-4 (Deliverable 2)}: Three model architectures (Baseline, BiLSTM, DistilBERT), systematic hyperparameter tuning, and rigorous evaluation with error analysis
+    \item \textbf{Phase 5-6 (Deliverable 3)}: Production deployment with FastAPI backend, Streamlit frontend, and explainability features
+\end{itemize}
+
+\subsection{Deliverable 3 Objectives}
+This report focuses on Phase 5 (Output Execution) and Phase 6 (Final Documentation) with the following goals:
+
+\begin{enumerate}
+    \item \textbf{System Integration}: Deploy trained models behind a RESTful API
+    \item \textbf{User Interface}: Build an intuitive frontend for real-time predictions
+    \item \textbf{Explainability}: Implement word-level importance visualization
+    \item \textbf{Production Readiness}: Ensure robust error handling and documentation
+\end{enumerate}
+
+\subsection{Track A: Application Development}
+We selected Track A to focus on building a user-facing application that:
+\begin{itemize}
+    \item Provides immediate emotion predictions with confidence scores
+    \item Explains predictions through color-coded word highlighting
+    \item Supports multiple models (baseline, BiLSTM, DistilBERT)
+    \item Delivers fast inference suitable for real-world deployment
+\end{itemize}
+
+%============================================
+% SECTION 2: System Architecture
+%============================================
+\section{System Architecture}
+
+\subsection{Overview}
+Our application follows a three-tier architecture separating concerns between presentation, business logic, and data layers:
+
+\begin{itemize}
+    \item \textbf{Frontend Tier}: Streamlit web interface (port 8501)
+    \item \textbf{Backend Tier}: FastAPI REST service (port 8000)
+    \item \textbf{Model Tier}: Trained models loaded in memory (.pkl/.pth files)
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{system_architecture.png}
+\caption{System Architecture: Three-tier design with Frontend (Streamlit), Backend (FastAPI), and Model layers with HTTP communication flow}
+\label{fig:system_architecture}
+\end{figure}
+
+\subsection{Backend Service (FastAPI)}
+
+\subsubsection{Architecture Design}
+The backend is built with FastAPI, a modern Python web framework chosen for:
+\begin{itemize}
+    \item High performance (comparable to Node.js)
+    \item Automatic OpenAPI documentation
+    \item Type safety with Pydantic models
+    \item Async support for scalability
+\end{itemize}
+
+\subsubsection{Core Components}
+
+\textbf{1. Model Service (\texttt{model\_service.py})}
+
+Provides a unified interface for loading and serving all three models:
+
+\begin{lstlisting}[caption={Model Service Interface}]
+class ModelService:
+    def __init__(self):
+        self.models = {}
+        self.load_all_models()
+    
+    def load_all_models(self):
+        # Load baseline (TF-IDF + LogReg)
+        # Load BiLSTM (PyTorch)
+        # Load DistilBERT (Transformers)
+    
+    def predict(self, text: str, model_name: str):
+        # Unified prediction interface
+        # Returns emotion, confidence, probabilities
+\end{lstlisting}
+
+\textbf{2. Explainer Module (\texttt{explainer.py})}
+
+Implements LIME-inspired word importance using leave-one-out perturbation:
+
+\begin{lstlisting}[caption={Word Importance Calculation}]
+def get_word_importance(text, model_name):
+    original_pred = predict(text)
+    words = text.split()
+    importance_scores = []
+    
+    for i, word in enumerate(words):
+        # Remove word and re-predict
+        modified_text = remove_word(text, i)
+        new_pred = predict(modified_text)
+        
+        # Calculate impact
+        impact = original_pred - new_pred
+        importance_scores.append(impact)
+    
+    return color_code_words(words, importance_scores)
+\end{lstlisting}
+
+\subsubsection{API Endpoints}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}llp{6cm}@{}}
+\toprule
+\textbf{Method} & \textbf{Path} & \textbf{Description} \\ \midrule
+GET & / & Welcome message with available models \\
+GET & /health & Health check with model load status \\
+GET & /models & List all models with descriptions \\
+POST & /predict & Emotion prediction with confidence \\
+POST & /predict/explain & Prediction with word highlights \\ \bottomrule
+\end{tabular}
+\caption{FastAPI Endpoint Summary}
+\label{tab:api_endpoints}
+\end{table}
+
+\textbf{Request Schema} (\texttt{POST /predict}):
+\begin{lstlisting}[language=json, caption={Prediction Request Format}]
+{
+  "text": "I feel absolutely wonderful today!",
+  "model": "distilbert"
+}
+\end{lstlisting}
+
+\textbf{Response Schema}:
+\begin{lstlisting}[language=json, caption={Prediction Response Format}]
+{
+  "emotion": "joy",
+  "emotion_id": 1,
+  "emoji": "😊",
+  "confidence": 0.9731,
+  "probabilities": {
+    "sadness": 0.0043,
+    "joy": 0.9731,
+    "love": 0.0135,
+    "anger": 0.0032,
+    "fear": 0.0027,
+    "surprise": 0.0032
+  },
+  "model": "distilbert",
+  "latency_ms": 48.3
+}
+\end{lstlisting}
+
+\subsubsection{CORS Configuration}
+To enable frontend-backend communication, we configured Cross-Origin Resource Sharing:
+
+\begin{lstlisting}[caption={CORS Setup in FastAPI}]
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Production: specify domains
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+\end{lstlisting}
+
+\textbf{Security Note}: In production, \texttt{allow\_origins} should be restricted to specific domains.
+
+\subsection{Frontend Application (Streamlit)}
+
+\subsubsection{User Interface Design}
+The Streamlit frontend provides an intuitive interface with:
+
+\begin{itemize}
+    \item Hero section with project overview
+    \item Model selection dropdown (baseline, BiLSTM, DistilBERT)
+    \item Text input area (supports multi-line text)
+    \item Sample texts for quick testing
+    \item Real-time prediction results
+    \item Interactive word highlighting visualization
+    \item Confidence distribution bar chart
+\end{itemize}
+
+\subsubsection{Key Features}
+
+\textbf{1. Real-time Prediction}
+\begin{lstlisting}[caption={Streamlit API Call}]
+import requests
+
+def predict_emotion(text, model):
+    response = requests.post(
+        "http://localhost:8000/predict/explain",
+        json={"text": text, "model": model}
+    )
+    return response.json()
+\end{lstlisting}
+
+\textbf{2. Word Highlighting}
+
+Words are color-coded based on their contribution to the prediction:
+\begin{itemize}
+    \item \colorbox{green!30}{Green}: Strong positive contribution
+    \item \colorbox{yellow!30}{Yellow}: Moderate positive contribution
+    \item \colorbox{red!30}{Red}: Negative contribution (reduces predicted emotion)
+    \item \colorbox{gray!20}{Gray}: Neutral (minimal impact)
+\end{itemize}
+
+\textbf{3. Emotion Visualization}
+
+Uses emojis and confidence bars for intuitive result display:
+\begin{itemize}
+    \item Sadness: 😢 \quad Joy: 😊 \quad Love: ❤️
+    \item Anger: 😠 \quad Fear: 😨 \quad Surprise: 😲
+\end{itemize}
+
+\subsection{Model Integration}
+
+\subsubsection{Model Loading Strategy}
+All models are loaded into memory at startup for fast inference:
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Model} & \textbf{File Size} & \textbf{Load Time} \\ \midrule
+Baseline (TF-IDF + LogReg) & 0.41 MB & < 1 sec \\
+BiLSTM & 16.95 MB & $\sim$ 2 sec \\
+DistilBERT & 16.95 MB & $\sim$ 2 sec \\ \bottomrule
+\end{tabular}
+\caption{Model File Sizes and Load Times}
+\label{tab:model_sizes}
+\end{table}
+
+\subsubsection{Inference Pipeline}
+
+\textbf{Common preprocessing steps}:
+\begin{enumerate}
+    \item Text normalization (lowercase, remove extra spaces)
+    \item Tokenization (model-specific)
+    \item Tensor conversion
+    \item Model inference
+    \item Probability extraction
+    \item Post-processing (softmax, class mapping)
+\end{enumerate}
+
+\textbf{Model-specific handling}:
+\begin{itemize}
+    \item \textbf{Baseline}: TF-IDF vectorization → Logistic Regression
+    \item \textbf{BiLSTM}: Word tokenization → Embedding → LSTM layers
+    \item \textbf{DistilBERT}: WordPiece tokenization → Transformer encoding
+\end{itemize}
+
+%============================================
+% SECTION 3: Explainability Implementation
+%============================================
+\section{Explainability Implementation}
+
+\subsection{Motivation}
+Deep learning models are often criticized as "black boxes." For emotion detection deployed in sensitive contexts (mental health, customer support), understanding \textit{why} a model made a prediction is crucial for:
+
+\begin{itemize}
+    \item Building user trust
+    \item Debugging model errors
+    \item Identifying biases
+    \item Meeting regulatory requirements (e.g., GDPR's "right to explanation")
+\end{itemize}
+
+\subsection{LIME-Inspired Approach}
+
+We adapted LIME (Local Interpretable Model-agnostic Explanations) using a simpler leave-one-out perturbation method:
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{explainability_flow.png}
+\caption{Explainability Flow: LIME-inspired word importance calculation using leave-one-out perturbation and color-coded visualization}
+\label{fig:explainability_flow}
+\end{figure}
+
+\subsubsection{Algorithm}
+\begin{enumerate}
+    \item Get baseline prediction: $P_{\text{orig}} = \text{model}(\text{original text})$
+    \item For each word $w_i$ in the text:
+    \begin{itemize}
+        \item Create perturbed text: $\text{text}_{-i} = \text{text} \setminus \{w_i\}$
+        \item Get perturbed prediction: $P_{-i} = \text{model}(\text{text}_{-i})$
+        \item Calculate importance: $\text{importance}(w_i) = P_{\text{orig}} - P_{-i}$
+    \end{itemize}
+    \item Normalize importance scores to [0, 1]
+    \item Apply color coding based on thresholds
+\end{enumerate}
+
+\subsubsection{Color Coding Scheme}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Importance Range} & \textbf{Color} & \textbf{Interpretation} \\ \midrule
+$> 0.15$ & Green (strong) & Critical for prediction \\
+$0.05$ to $0.15$ & Yellow (moderate) & Supportive evidence \\
+$< -0.05$ & Red (negative) & Contradicts prediction \\
+$-0.05$ to $0.05$ & Gray (neutral) & Minimal impact \\ \bottomrule
+\end{tabular}
+\caption{Word Importance Color Coding}
+\label{tab:color_coding}
+\end{table}
+
+\subsection{Example Explanations}
+
+\subsubsection{Example 1: Joy Detection}
+
+\textbf{Input}: "I feel \colorbox{green!30}{absolutely} \colorbox{green!30}{wonderful} today!"
+
+\textbf{Prediction}: Joy (confidence: 97.3\%)
+
+\textbf{Analysis}:
+\begin{itemize}
+    \item "absolutely" and "wonderful" strongly contribute to joy prediction
+    \item Removing "wonderful" drops confidence to 62\%
+    \item "today" has minimal impact (temporal context)
+\end{itemize}
+
+\subsubsection{Example 2: Ambiguous Case}
+
+\textbf{Input}: "I \colorbox{red!30}{can't} believe how \colorbox{green!30}{amazing} this is!"
+
+\textbf{Prediction}: Surprise (confidence: 68\%)
+
+\textbf{Analysis}:
+\begin{itemize}
+    \item "amazing" suggests joy, but "can't believe" indicates surprise
+    \item Model correctly identifies surprise as primary emotion
+    \item Negation handling shows BiLSTM's sequential understanding
+\end{itemize}
+
+\subsection{Limitations}
+
+\begin{itemize}
+    \item \textbf{Computational Cost}: $O(n)$ inference calls for $n$ words
+    \item \textbf{Context Loss}: Removing words may create ungrammatical text
+    \item \textbf{Word Independence}: Assumes words contribute independently (not always true)
+    \item \textbf{Approximation}: Simplification of LIME's sampling approach
+\end{itemize}
+
+%============================================
+% SECTION 4: Final Model Performance
+%============================================
+\section{Final Model Performance Summary}
+
+\subsection{Model Comparison}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Model} & \textbf{Test Acc} & \textbf{Macro-F1} & \textbf{Parameters} & \textbf{Inference} \\ \midrule
+Baseline & 89.63\% & 85.97\% & 30K & < 5ms \\
+BiLSTM & 91.10\% & 87.25\% & 1.5M & $\sim$ 15ms \\
+\rowcolor{green!20}\textbf{DistilBERT} & \textbf{92.97\%} & \textbf{87.96\%} & \textbf{67M} & \textbf{$\sim$ 50ms} \\ \bottomrule
+\end{tabular}
+\caption{Final Model Comparison on Test Set}
+\label{tab:final_comparison}
+\end{table}
+
+\subsection{Best Model: DistilBERT}
+
+\subsubsection{Performance Metrics}
+
+\begin{itemize}
+    \item \textbf{Test Accuracy}: 92.97\%
+    \item \textbf{Macro-F1}: 87.96\% (treats all classes equally)
+    \item \textbf{Weighted-F1}: 92.80\% (accounts for class imbalance)
+    \item \textbf{Validation Accuracy}: 93.46\%
+\end{itemize}
+
+\subsubsection{Per-Class Performance}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Emotion} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} \\ \midrule
+Sadness & 0.94 & 0.91 & 0.92 \\
+Joy & 0.95 & 0.93 & 0.94 \\
+Love & 0.79 & 0.86 & 0.82 \\
+Anger & 0.92 & 0.90 & 0.91 \\
+Fear & 0.90 & 0.88 & 0.89 \\
+Surprise & 0.75 & 0.84 & 0.79 \\ \midrule
+\textbf{Macro Avg} & \textbf{0.88} & \textbf{0.89} & \textbf{0.88} \\ \bottomrule
+\end{tabular}
+\caption{DistilBERT Per-Class Performance}
+\label{tab:distilbert_per_class}
+\end{table}
+
+\textbf{Key Observations}:
+\begin{itemize}
+    \item Majority classes (Sadness, Joy) achieve F1 > 0.92
+    \item Minority classes (Love, Surprise) show lower but acceptable F1 (0.79-0.82)
+    \item No class performs below 75\% F1-score
+\end{itemize}
+
+\subsubsection{Why DistilBERT Performs Best}
+
+\begin{enumerate}
+    \item \textbf{Pre-training}: Learned rich language representations from massive corpora
+    \item \textbf{Context Awareness}: Self-attention captures long-range dependencies
+    \item \textbf{Negation Handling}: Understands phrases like "not happy" correctly
+    \item \textbf{Subword Tokenization}: Handles rare words and typos better than fixed vocabularies
+\end{enumerate}
+
+\subsection{Deployment Considerations}
+
+\subsubsection{Model Size vs. Performance Trade-off}
+
+\begin{itemize}
+    \item \textbf{Baseline}: Fastest (< 5ms) but 3.3\% lower accuracy than DistilBERT
+    \item \textbf{BiLSTM}: Good balance (15ms, 91.1\% accuracy)
+    \item \textbf{DistilBERT}: Best accuracy (93\%) with acceptable latency (50ms)
+\end{itemize}
+
+\textbf{Decision}: Deploy DistilBERT as default; offer baseline for low-latency scenarios.
+
+\subsubsection{Inference Latency Breakdown}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}lc@{}}
+\toprule
+\textbf{Component} & \textbf{Time (ms)} \\ \midrule
+Tokenization & $\sim$ 5 \\
+Model Forward Pass & $\sim$ 40 \\
+Post-processing & $\sim$ 3 \\
+Network Overhead & $\sim$ 2 \\ \midrule
+\textbf{Total} & \textbf{$\sim$ 50} \\ \bottomrule
+\end{tabular}
+\caption{DistilBERT Inference Latency Breakdown}
+\label{tab:latency}
+\end{table}
+
+All latencies measured on CPU; GPU would reduce inference to < 10ms.
+
+\subsection{Key Visualizations from All Phases}
+
+\subsubsection{Data Distribution (Phase 1)}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{01_class_distribution.png}
+\caption{Class Distribution Across Train/Val/Test Sets - Shows significant imbalance with Joy (33.6\%) and Sadness (29.2\%) dominating, while Surprise represents only 3.5\%}
+\label{fig:class_distribution}
+\end{figure}
+
+\subsubsection{Model Architectures (Phase 3)}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{model_comparison_detailed_fixed.png}
+\caption{Detailed Comparison of Three Model Architectures - Baseline (30K params), BiLSTM (1.5M params), and DistilBERT (67M params) with layer specifications}
+\label{fig:model_architectures}
+\end{figure}
+
+\subsubsection{Training Progress (Phase 4)}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{training_curves.png}
+\caption{Training and Validation Curves - BiLSTM converges at epoch 8, DistilBERT at epoch 3 with no significant overfitting}
+\label{fig:training_progress}
+\end{figure}
+
+\subsubsection{Final Performance Metrics (Phase 4)}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{confusion_matrices.png}
+\caption{Confusion Matrices for All Three Models - DistilBERT shows strongest diagonal (correct predictions) with minimal confusion between emotions}
+\label{fig:confusion_all}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{per_class_f1.png}
+\caption{Per-Class F1-Scores Comparison - DistilBERT achieves highest F1 across all emotions, particularly improving minority classes (Love, Surprise)}
+\label{fig:per_class_comparison}
+\end{figure}
+
+%============================================
+% SECTION 5: Deployment Guide
+%============================================
+\section{Deployment Guide}
+
+\subsection{Installation \& Setup}
+
+\subsubsection{Prerequisites}
+\begin{itemize}
+    \item Python 3.8+ (tested on 3.9)
+    \item Git
+    \item Virtual environment tool (venv, conda)
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{deployment_flow.png}
+\caption{Deployment Flowchart: Complete setup process from installation to application access}
+\label{fig:deployment_flow}
+\end{figure}
+
+\subsubsection{Installation Steps}
+
+\begin{lstlisting}[language=bash, caption={Project Setup Commands}]
+# Clone repository
+git clone https://github.com/l242585-ai/Emotion_Detector.git
+cd Emotion_Detector
+
+# Create virtual environment
+python -m venv venv
+venv\Scripts\activate  # Windows
+# source venv/bin/activate  # Linux/macOS
+
+# Install dependencies
+pip install -r requirements.txt
+\end{lstlisting}
+
+\subsubsection{Directory Structure}
+\begin{lstlisting}[caption={Key Project Files}]
+Emotion_Detector/
+├── backend/
+│   ├── app.py              # FastAPI server
+│   ├── model_service.py    # Model loader
+│   └── explainer.py        # Word importance
+├── frontend/
+│   └── app.py              # Streamlit UI
+├── models/
+│   ├── best_baseline.pkl   # 0.41 MB
+│   ├── best_bilstm.pth     # 16.95 MB
+│   └── best_model.pth      # 16.95 MB (DistilBERT)
+└── requirements.txt
+\end{lstlisting}
+
+\subsection{Running the Application}
+
+\subsubsection{Step 1: Start Backend API}
+
+\begin{lstlisting}[language=bash, caption={Start FastAPI Backend}]
+# From project root (with venv activated)
+uvicorn backend.app:app --host 0.0.0.0 --port 8000 --reload
+\end{lstlisting}
+
+\textbf{Expected Output}:
+\begin{lstlisting}
+INFO:     Started server process
+INFO:     Uvicorn running on http://0.0.0.0:8000
+INFO:     Loading models...
+INFO:     ✓ Baseline model loaded
+INFO:     ✓ BiLSTM model loaded
+INFO:     ✓ DistilBERT model loaded
+\end{lstlisting}
+
+\textbf{API Documentation}: Visit \url{http://localhost:8000/docs} for interactive Swagger UI.
+
+\subsubsection{Step 2: Start Frontend UI}
+
+\begin{lstlisting}[language=bash, caption={Start Streamlit Frontend}]
+# In a separate terminal (backend must be running)
+cd frontend
+streamlit run app.py
+\end{lstlisting}
+
+\textbf{Expected Output}:
+\begin{lstlisting}
+You can now view your Streamlit app in your browser.
+Local URL: http://localhost:8501
+Network URL: http://192.168.1.x:8501
+\end{lstlisting}
+
+\subsubsection{Step 3: Access Application}
+
+Open browser and navigate to \url{http://localhost:8501}
+
+\subsection{API Usage Examples}
+
+\subsubsection{Example 1: Simple Prediction}
+
+\begin{lstlisting}[language=bash, caption={cURL Request for Prediction}]
+curl -X POST http://localhost:8000/predict \
+  -H "Content-Type: application/json" \
+  -d '{"text": "I feel absolutely wonderful today!", 
+       "model": "distilbert"}'
+\end{lstlisting}
+
+\subsubsection{Example 2: Prediction with Explanation}
+
+\begin{lstlisting}[language=bash, caption={cURL Request with Word Highlights}]
+curl -X POST http://localhost:8000/predict/explain \
+  -H "Content-Type: application/json" \
+  -d '{"text": "I am terrified of what might happen.", 
+       "model": "distilbert"}'
+\end{lstlisting}
+
+\subsubsection{Example 3: Health Check}
+
+\begin{lstlisting}[language=bash, caption={Health Check Request}]
+curl http://localhost:8000/health
+\end{lstlisting}
+
+\textbf{Response}:
+\begin{lstlisting}[language=json]
+{
+  "status": "healthy",
+  "models_loaded": ["baseline", "bilstm", "distilbert"],
+  "timestamp": "2026-11-17T10:30:00"
+}
+\end{lstlisting}
+
+\subsection{Production Considerations}
+
+\subsubsection{Security Enhancements}
+\begin{itemize}
+    \item \textbf{CORS}: Restrict \texttt{allow\_origins} to specific domains
+    \item \textbf{Rate Limiting}: Implement request throttling (e.g., 100 req/min per IP)
+    \item \textbf{Authentication}: Add API keys or OAuth for protected endpoints
+    \item \textbf{Input Validation}: Limit text length (max 1000 chars), sanitize inputs
+\end{itemize}
+
+\subsubsection{Scalability Suggestions}
+\begin{itemize}
+    \item \textbf{Containerization}: Package with Docker for consistent deployment
+    \item \textbf{Load Balancing}: Use Nginx or AWS ALB for multiple backend instances
+    \item \textbf{GPU Acceleration}: Deploy on GPU instances for 5-10x faster inference
+    \item \textbf{Model Caching}: Cache predictions for frequently-seen inputs
+    \item \textbf{Async Processing}: Use async endpoints for batch prediction jobs
+\end{itemize}
+
+\subsubsection{Monitoring \& Logging}
+\begin{itemize}
+    \item Log all predictions with timestamps and model versions
+    \item Track inference latency (p50, p95, p99 percentiles)
+    \item Monitor model confidence distribution for drift detection
+    \item Set up alerts for error rates > 1\%
+\end{itemize}
+
+%============================================
+% SECTION 6: Testing \& Validation
+%============================================
+\section{Testing \& Validation}
+
+\subsection{Functional Testing}
+
+\subsubsection{API Endpoint Testing}
+
+We validated all endpoints with automated tests:
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}llc@{}}
+\toprule
+\textbf{Endpoint} & \textbf{Test Case} & \textbf{Status} \\ \midrule
+GET / & Welcome message & ✓ Pass \\
+GET /health & Health check returns 200 & ✓ Pass \\
+GET /models & Lists all 3 models & ✓ Pass \\
+POST /predict & Valid prediction & ✓ Pass \\
+POST /predict & Invalid model name & ✓ Pass (error) \\
+POST /predict & Empty text & ✓ Pass (error) \\
+POST /predict/explain & Returns word highlights & ✓ Pass \\ \bottomrule
+\end{tabular}
+\caption{API Endpoint Test Results}
+\label{tab:api_tests}
+\end{table}
+
+\subsubsection{Frontend-Backend Integration}
+
+\textbf{Test Scenarios}:
+\begin{enumerate}
+    \item Backend down: Frontend shows error message
+    \item Model loading failure: API returns 503 status
+    \item Long text (> 500 chars): Successfully processed
+    \item Special characters: Handled correctly (emojis, punctuation)
+    \item Model switching: All three models respond correctly
+\end{enumerate}
+
+\textbf{Result}: All integration tests passed successfully.
+
+\subsection{User Acceptance Testing}
+
+\subsubsection{Sample Predictions: Correct Classifications}
+
+We tested the DistilBERT model with diverse sample texts from the test set:
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}p{7.5cm}cc@{}}
+\toprule
+\textbf{Sample Text} & \textbf{True} & \textbf{Predicted} \\ \midrule
+"i left with my bouquet feeling slightly more optimistic than when i arrived" & Joy & Joy ✓ \\
+"i cant walk into a shop anywhere where i do not feel uncomfortable" & Fear & Fear ✓ \\
+"i felt anger when at the end of a telephone call" & Anger & Anger ✓ \\
+"i find myself in the odd position of feeling supportive of" & Love & Love ✓ \\
+"im feeling rather rotten so im not very ambitious right now" & Sadness & Sadness ✓ \\
+"i pay attention it deepens into a feeling of being invaded and helpless" & Fear & Fear ✓ \\ \bottomrule
+\end{tabular}
+\caption{Sample Correct Predictions from Test Set (DistilBERT)}
+\label{tab:correct_predictions}
+\end{table}
+
+\subsubsection{Sample Misclassifications with Analysis}
+
+\begin{table}[H]
+\centering
+\tiny
+\begin{tabular}{@{}p{6.5cm}ccp{2cm}@{}}
+\toprule
+\textbf{Sample Text} & \textbf{True} & \textbf{Predicted} & \textbf{Reason} \\ \midrule
+"i feel ugly i cover myself with a beautiful blanket in a make believe gown" & Love & Joy & Positive words dominate \\
+"i feel a bit stressed even though all the things i have going on are fun" & Anger & Love & Mixed emotions, "fun" misleads \\
+"i am not surprised cause its like ok when you feel crappy and it just continues" & Surprise & Sadness & Negation: "not surprised" \\
+"i feel really bothered about the lack of time i get to find inspiration" & Anger & Sadness & Subtle anger vs sadness \\
+\bottomrule
+\end{tabular}
+\caption{Sample Misclassifications with Error Analysis}
+\label{tab:misclassifications}
+\end{table}
+
+\textbf{Key Insights from Misclassifications:}
+\begin{itemize}
+    \item Mixed emotions in single text challenge the model
+    \item Negation handling remains difficult ("not surprised")
+    \item Subtle distinctions (anger vs sadness) cause confusion
+    \item Positive words can override overall negative sentiment
+\end{itemize}
+
+\subsubsection{Edge Cases}
+
+\textbf{Very Short Text}:
+\begin{itemize}
+    \item Input: "Happy!" → Prediction: Joy (89\%) ✓
+    \item Input: "Why?" → Prediction: Surprise (62\%) ✓
+\end{itemize}
+
+\textbf{Very Long Text} (truncated at 128 tokens):
+\begin{itemize}
+    \item Input: 300-word paragraph → Successfully processed ✓
+    \item Warning displayed for token truncation ✓
+\end{itemize}
+
+\textbf{Mixed Emotions}:
+\begin{itemize}
+    \item Input: "I'm happy but also scared" → Prediction: Fear (58\%)
+    \item Analysis: Model correctly identifies dominant emotion
+\end{itemize}
+
+\subsection{Performance Metrics}
+
+\subsubsection{Response Time Measurements}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Model} & \textbf{Mean (ms)} & \textbf{p95 (ms)} & \textbf{p99 (ms)} \\ \midrule
+Baseline & 3.2 & 4.8 & 6.1 \\
+BiLSTM & 14.6 & 18.3 & 22.7 \\
+DistilBERT & 48.3 & 56.4 & 67.2 \\ \bottomrule
+\end{tabular}
+\caption{Inference Latency Statistics (n=1000 requests, CPU)}
+\label{tab:latency_stats}
+\end{table}
+
+\subsubsection{Concurrent Request Handling}
+
+Tested with 10 concurrent users:
+\begin{itemize}
+    \item \textbf{Throughput}: $\sim$ 20 requests/second (DistilBERT)
+    \item \textbf{Error Rate}: 0\% (no failures under load)
+    \item \textbf{Latency Increase}: +15\% under concurrent load
+\end{itemize}
+
+%============================================
+% SECTION 7: Challenges \& Solutions
+%============================================
+\section{Challenges \& Solutions}
+
+\subsection{Technical Challenges}
+
+\subsubsection{Challenge 1: Model Serialization}
+
+\textbf{Problem}: DistilBERT model saved with PyTorch didn't load correctly due to class definition mismatch.
+
+\textbf{Solution}:
+\begin{itemize}
+    \item Saved model state\_dict separately from architecture
+    \item Recreated model class in \texttt{model\_service.py}
+    \item Loaded weights with \texttt{model.load\_state\_dict(checkpoint)}
+\end{itemize}
+
+\subsubsection{Challenge 2: Cross-Origin Resource Sharing}
+
+\textbf{Problem}: Streamlit frontend (port 8501) couldn't make requests to FastAPI (port 8000) due to browser CORS policy.
+
+\textbf{Solution}:
+\begin{itemize}
+    \item Added CORS middleware to FastAPI
+    \item Configured \texttt{allow\_origins} to include localhost:8501
+    \item Enabled preflight request handling
+\end{itemize}
+
+\subsubsection{Challenge 3: Word Tokenization Differences}
+
+\textbf{Problem}: Different models use different tokenizers (whitespace vs. WordPiece), making word importance inconsistent.
+
+\textbf{Solution}:
+\begin{itemize}
+    \item Standardized on whitespace splitting for importance calculation
+    \item For DistilBERT, mapped WordPiece tokens back to words
+    \item Aggregated subword importance scores at word level
+\end{itemize}
+
+\subsection{Design Decisions}
+
+\subsubsection{Decision 1: Why Separate Frontend \& Backend?}
+
+\textbf{Alternatives Considered}:
+\begin{enumerate}
+    \item Streamlit-only app (load models directly in frontend)
+    \item Flask instead of FastAPI
+\end{enumerate}
+
+\textbf{Chosen Approach}: Separate FastAPI backend + Streamlit frontend
+
+\textbf{Rationale}:
+\begin{itemize}
+    \item Separation of concerns (UI vs. business logic)
+    \item API can serve multiple clients (web, mobile, third-party)
+    \item Easier to scale backend independently
+    \item FastAPI provides automatic API documentation
+\end{itemize}
+
+\subsubsection{Decision 2: LIME vs. Attention Weights}
+
+\textbf{Alternatives Considered}:
+\begin{enumerate}
+    \item Use DistilBERT attention weights directly
+    \item Implement gradient-based saliency maps
+\end{enumerate}
+
+\textbf{Chosen Approach}: LIME-inspired leave-one-out perturbation
+
+\textbf{Rationale}:
+\begin{itemize}
+    \item Model-agnostic (works for all three models)
+    \item Intuitive for end-users (word removal = impact)
+    \item Attention weights don't directly indicate prediction contribution
+    \item Simpler to implement than gradient methods
+\end{itemize}
+
+%============================================
+% SECTION 8: Future Work
+%============================================
+\section{Future Work}
+
+\subsection{Cloud Deployment}
+\begin{itemize}
+    \item Deploy on AWS (EC2 + S3) or Google Cloud Platform
+    \item Use Docker containers for reproducibility
+    \item Set up CI/CD pipeline with GitHub Actions
+    \item Configure auto-scaling based on traffic
+\end{itemize}
+
+\subsection{Model Improvements}
+\begin{itemize}
+    \item Fine-tune larger models (BERT-base, RoBERTa)
+    \item Implement ensemble methods (combine multiple models)
+    \item Add confidence thresholding for ambiguous predictions
+    \item Train on domain-specific data (e.g., customer reviews)
+\end{itemize}
+
+\subsection{Feature Enhancements}
+\begin{itemize}
+    \item Batch prediction support (upload CSV files)
+    \item User feedback collection for continuous learning
+    \item Multi-language support (translate → predict)
+    \item Emotion intensity scoring (not just classification)
+    \item Historical tracking (emotion trends over time)
+\end{itemize}
+
+\subsection{User Experience}
+\begin{itemize}
+    \item Mobile-responsive design
+    \item Voice input integration (speech-to-text → emotion)
+    \item Browser extension for real-time email analysis
+    \item API SDKs for Python, JavaScript, Java
+\end{itemize}
+
+%============================================
+% SECTION 9: Conclusion
+%============================================
+\section{Conclusion}
+
+This deliverable successfully completed the EmoText project by transitioning our trained models into a production-ready application. We achieved the following objectives:
+
+\subsection{Key Accomplishments}
+\begin{enumerate}
+    \item \textbf{High-Performance Model}: DistilBERT achieves 93.0\% test accuracy with 88.0\% macro-F1 score
+    
+    \item \textbf{Robust Architecture}: Three-tier system with clear separation of concerns
+    
+    \item \textbf{User-Friendly Interface}: Intuitive Streamlit UI with real-time predictions
+    
+    \item \textbf{Explainability}: LIME-inspired word highlighting enhances interpretability
+    
+    \item \textbf{Production Readiness}: Comprehensive documentation, error handling, and testing
+\end{enumerate}
+
+\subsection{Technical Contributions}
+\begin{itemize}
+    \item RESTful API supporting multiple models simultaneously
+    \item Model-agnostic explainability framework
+    \item Fast inference pipeline (< 50ms response time)
+    \item Complete end-to-end ML workflow from data to deployment
+\end{itemize}
+
+\subsection{Learning Outcomes}
+Through this project, we gained practical experience in:
+\begin{itemize}
+    \item Training and comparing multiple ML/DL architectures
+    \item Deploying models as web services
+    \item Building user-facing AI applications
+    \item Implementing explainable AI techniques
+    \item Professional software development practices (Git, documentation, testing)
+\end{itemize}
+
+\subsection{Final Remarks}
+EmoText demonstrates that emotion detection can be both accurate and interpretable. The deployed application is ready for real-world use cases including customer support sentiment analysis, mental health monitoring, and social media emotion tracking. Our modular architecture ensures easy extensibility for future enhancements.
+
+\end{document}

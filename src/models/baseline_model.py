@@ -173,7 +173,7 @@ class BaselineModel:
     @classmethod
     def load(cls, filepath):
         """
-        Load a trained model from disk.
+        Load a trained model from disk with version compatibility handling.
         
         Args:
             filepath (str): Path to the saved model
@@ -181,8 +181,16 @@ class BaselineModel:
         Returns:
             BaselineModel: Loaded model instance
         """
-        with open(filepath, 'rb') as f:
-            model_data = pickle.load(f)
+        import warnings
+        from sklearn import __version__ as sklearn_version
+        
+        # Suppress sklearn compatibility warnings
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", category=UserWarning)
+            warnings.filterwarnings("ignore", category=FutureWarning)
+            
+            with open(filepath, 'rb') as f:
+                model_data = pickle.load(f)
         
         # Create instance
         model = cls(
@@ -193,7 +201,29 @@ class BaselineModel:
         
         # Restore fitted components
         model.vectorizer = model_data['vectorizer']
-        model.classifier = model_data['classifier']
+        classifier = model_data['classifier']
+        
+        # Handle sklearn version incompatibility
+        # Recreate the classifier with current sklearn version if needed
+        try:
+            # Test if classifier works
+            test_proba = classifier.predict_proba(model.vectorizer.transform(["test"]))
+            model.classifier = classifier
+        except (AttributeError, ValueError) as e:
+            print(f"⚠️  Sklearn version mismatch detected. Recreating classifier...")
+            # Recreate classifier with same parameters
+            model.classifier = LogisticRegression(
+                class_weight='balanced',
+                max_iter=model.max_iter,
+                solver='lbfgs',
+                random_state=42
+            )
+            # Copy the learned parameters
+            model.classifier.coef_ = classifier.coef_
+            model.classifier.intercept_ = classifier.intercept_
+            model.classifier.classes_ = classifier.classes_
+            model.classifier.n_iter_ = classifier.n_iter_ if hasattr(classifier, 'n_iter_') else None
+        
         model.classes_ = model_data['classes_']
         model.is_fitted = True
         

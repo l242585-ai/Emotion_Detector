@@ -28,6 +28,7 @@ import logging
 
 from fastapi                  import FastAPI, HTTPException
 from fastapi.middleware.cors  import CORSMiddleware
+from fastapi.staticfiles      import StaticFiles
 from pydantic                 import BaseModel, Field
 from typing                   import Optional, List, Dict
 
@@ -63,6 +64,15 @@ app.add_middleware(
     allow_methods     = ["*"],
     allow_headers     = ["*"],
 )
+
+# ── Static Files for UI Assets ───────────────────────────────────────────────
+# Mount the UI-assets directory to serve emotion character images
+UI_ASSETS_PATH = os.path.join(PROJECT_ROOT, "UI-assets")
+if os.path.exists(UI_ASSETS_PATH):
+    app.mount("/assets", StaticFiles(directory=UI_ASSETS_PATH), name="assets")
+    logger.info(f"UI assets mounted at /assets from {UI_ASSETS_PATH}")
+else:
+    logger.warning(f"UI-assets directory not found at {UI_ASSETS_PATH}")
 
 # ── Global service objects ────────────────────────────────────────────────────
 model_service : ModelService      = ModelService()
@@ -220,6 +230,32 @@ async def list_models() -> dict:
         },
     }
     return {"models": info}
+
+
+@app.get("/emotion-image/{emotion}", tags=["Assets"])
+async def get_emotion_image_info(emotion: str) -> dict:
+    """
+    Validate if an emotion image exists.
+    
+    Returns the URL path and existence status for a given emotion.
+    Valid emotions: sadness, joy, love, anger, fear, surprise
+    """
+    valid_emotions = ["sadness", "joy", "love", "anger", "fear", "surprise"]
+    
+    if emotion.lower() not in valid_emotions:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid emotion. Must be one of: {', '.join(valid_emotions)}"
+        )
+    
+    image_path = os.path.join(UI_ASSETS_PATH, f"{emotion.lower()}.jpg")
+    exists = os.path.exists(image_path)
+    
+    return {
+        "emotion": emotion.lower(),
+        "url": f"/assets/{emotion.lower()}.jpg" if exists else None,
+        "exists": exists
+    }
 
 
 @app.post("/predict", response_model=PredictResponse, tags=["Prediction"])
