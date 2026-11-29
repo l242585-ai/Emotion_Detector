@@ -19,18 +19,16 @@ def show_hero_section():
             background: transparent !important;
         }
         
-        /* Decorative floating elements - REMOVED */
-        
         @keyframes float {
             0%, 100% { transform: translateY(0px); }
             50% { transform: translateY(-20px); }
         }
         
-        /* Container adjustments - centered vertically */
+        /* Container adjustments - centered with top spacing */
         .block-container {
-            padding-top: 0 !important;
-            padding-bottom: 0 !important;
-            max-width: 1600px !important;
+            padding-top: 3rem !important;
+            padding-bottom: 3rem !important;
+            max-width: 1200px !important;
             display: flex !important;
             align-items: center !important;
             min-height: 100vh !important;
@@ -41,10 +39,10 @@ def show_hero_section():
             width: 100%;
         }
         
-        /* Column equalizer */
+        /* Column equalizer - equal heights */
         [data-testid="column"] {
             display: flex !important;
-            align-items: center !important;
+            align-items: stretch !important;
         }
         
         /* Right side content container */
@@ -53,24 +51,40 @@ def show_hero_section():
             flex-direction: column;
             justify-content: center;
             width: 100%;
+            height: 100%;
         }
         
-        /* Left side image container */
+        /* Left side image container - match height */
         .hero-image-content {
             display: flex;
             align-items: center;
             justify-content: center;
             width: 100%;
+            height: 100%;
         }
         
-        /* Title - Funky handwritten style like inspiration */
+        /* Image wrapper to control size */
+        [data-testid="stImage"] {
+            max-height: 500px !important;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        [data-testid="stImage"] img {
+            max-height: 500px !important;
+            width: auto !important;
+            object-fit: contain;
+        }
+        
+        /* Title - Smaller and more balanced */
         .hero-title {
             font-family: 'Fredoka One', cursive !important;
-            font-size: 128px !important;
+            font-size: 80px !important;
             color: #3D2817 !important;
-            margin: 0 0 0.3rem 0 !important;
-            text-shadow: 5px 5px 0px rgba(255, 255, 255, 0.5) !important;
-            letter-spacing: 3px !important;
+            margin: 0 0 0.5rem 0 !important;
+            text-shadow: 4px 4px 0px rgba(255, 255, 255, 0.5) !important;
+            letter-spacing: 2px !important;
             position: relative;
             display: inline-block;
         }
@@ -79,14 +93,13 @@ def show_hero_section():
         .title-wrapper h1,
         .hero-title h1 {
             font-family: 'Fredoka One', cursive !important;
-            font-size: 128px !important;
+            font-size: 80px !important;
             color: #3D2817 !important;
             margin: 0 !important;
             padding: 0 !important;
             font-weight: 400 !important;
         }
         
-        /* Removed decorative sparkles around title */
         .title-wrapper {
             position: relative;
             display: inline-block;
@@ -102,33 +115,32 @@ def show_hero_section():
             50% { transform: scale(1.1); }
         }
         
-        /* Tagline - Clear and readable */
+        /* Tagline - Smaller and cleaner */
         .hero-tagline {
             font-family: 'Nunito', sans-serif;
-            font-size: 38px !important;
+            font-size: 26px !important;
             color: #5D4037;
-            margin-bottom: 2.5rem;
+            margin-bottom: 2rem;
             font-weight: 600;
-            white-space: nowrap;
         }
         
-        /* Description card - High contrast */
+        /* Description card - Compact and balanced */
         .hero-description {
             font-family: 'Nunito', sans-serif;
-            font-size: 25px;
+            font-size: 18px;
             color: #5D4037;
-            margin: 0 0 0 0;
-            padding: 2.5rem;
-            line-height: 1.8;
+            margin: 0;
+            padding: 2rem;
+            line-height: 1.6;
             background: rgba(255, 255, 255, 0.9);
-            border-radius: 24px;
+            border-radius: 20px;
             backdrop-filter: blur(10px);
             box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
             border: 2px solid rgba(255, 255, 255, 1);
         }
         
         .hero-description p {
-            margin: 1rem 0;
+            margin: 0.8rem 0;
             color: #5D4037;
         }
         
@@ -141,32 +153,33 @@ def show_hero_section():
             display: flex;
             align-items: center;
             gap: 10px;
-            font-size: 24px;
+            font-size: 20px;
             margin-bottom: 0.8rem;
             color: #3D2817;
+            font-weight: 700;
         }
         
         .welcome-header::before {
             content: '💕';
-            font-size: 26px;
+            font-size: 22px;
         }
         
-        /* Button container - positioned inside white box visually */
+        /* Button container */
         .button-container {
-            margin-top: 2rem;
+            margin-top: 1.5rem;
             padding: 0;
             display: flex;
             justify-content: center;
         }
         
-        /* CTA Button - Like inspiration image with sparkle and arrow */
+        /* CTA Button - Smaller and proportional */
         .stButton > button {
             background: linear-gradient(135deg, #FF69B4 0%, #FF1493 100%) !important;
             color: white !important;
             font-family: 'Nunito', sans-serif !important;
-            font-size: 36px !important;
-            font-weight: 900 !important;
-            padding: 1.5rem 3.5rem !important;
+            font-size: 20px !important;
+            font-weight: 800 !important;
+            padding: 0.9rem 2.5rem !important;
             border-radius: 50px !important;
             border: none !important;
             box-shadow: 0 6px 24px rgba(255, 20, 147, 0.35) !important;
@@ -187,9 +200,9 @@ def show_hero_section():
             box-shadow: 0 8px 32px rgba(255, 20, 147, 0.5) !important;
         }
         
-        /* Image styling */
+        /* Image styling - contained and rounded */
         [data-testid="stImage"] {
-            border-radius: 24px;
+            border-radius: 20px;
             overflow: hidden;
             box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
         }

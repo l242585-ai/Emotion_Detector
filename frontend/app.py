@@ -652,6 +652,62 @@ with right_col:
                     </div>
                 </div>
             """, unsafe_allow_html=True)
+        
+        # Word Highlights Section (if available from /predict/explain endpoint)
+        if "highlights" in result and result["highlights"]:
+            st.markdown("### Word Importance")
+            
+            # Color mapping for highlight categories
+            # Using opacity for moderate - simpler and more reliable than lightening
+            base_color = EMOTION_COLORS.get(emotion, '#FF69B4')
+            
+            highlight_colors = {
+                "strong_positive": base_color,  # Full emotion color
+                "moderate_positive": base_color + "BB",  # 73% opacity for visibility
+                "negative": "#E0E0E0",  # Gray for contradictory words
+                "neutral": "#F5F5F5",   # Very light gray for neutral
+            }
+            
+            # Build HTML for highlighted words - single line
+            words_html_parts = []
+            
+            for item in result["highlights"]:
+                word = item["word"]
+                color_key = item["color"]
+                score = item["score"]
+                bg_color = highlight_colors.get(color_key, "#F5F5F5")
+                
+                # Text color: white for strong positive, dark for others
+                text_color = "white" if color_key == "strong_positive" else "#3D2817"
+                
+                words_html_parts.append(
+                    f'<span style="background-color: {bg_color}; color: {text_color}; '
+                    f'padding: 6px 12px; border-radius: 8px; margin: 4px; '
+                    f'display: inline-block; font-family: \'Nunito\', sans-serif; '
+                    f'font-weight: 600; font-size: 15px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);" '
+                    f'title="Score: {score:.3f}">{word}</span>'
+                )
+            
+            highlighted_html = (
+                '<div style="line-height: 2.5; text-align: left; padding: 1rem; '
+                'background: rgba(255,255,255,0.95); border-radius: 12px; '
+                'box-shadow: 0 2px 8px rgba(0,0,0,0.1);">'
+                + ''.join(words_html_parts) +
+                '</div>'
+            )
+            
+            st.markdown(highlighted_html, unsafe_allow_html=True)
+            
+            # Legend with color examples
+            st.markdown(f"""
+                <div style="margin-top: 1rem; padding: 0.8rem; background: rgba(255,255,255,0.85); border-radius: 8px; font-family: 'Nunito', sans-serif; font-size: 0.85rem;">
+                    <strong style="color: #3D2817;">Legend:</strong>&nbsp;&nbsp;
+                    <span style="background: {highlight_colors['strong_positive']}; color: white; padding: 4px 10px; border-radius: 6px; margin: 0 4px; display: inline-block; font-weight: 600;">Strong</span>
+                    <span style="background: {highlight_colors['moderate_positive']}; color: #3D2817; padding: 4px 10px; border-radius: 6px; margin: 0 4px; display: inline-block; font-weight: 600;">Moderate</span>
+                    <span style="background: {highlight_colors['neutral']}; color: #3D2817; padding: 4px 10px; border-radius: 6px; margin: 0 4px; display: inline-block; font-weight: 600;">Neutral</span>
+                    <span style="background: {highlight_colors['negative']}; color: #3D2817; padding: 4px 10px; border-radius: 6px; margin: 0 4px; display: inline-block; font-weight: 600;">Contradictory</span>
+                </div>
+            """, unsafe_allow_html=True)
     else:
         # Placeholder when no results yet
         st.markdown("""

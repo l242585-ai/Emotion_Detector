@@ -20,9 +20,10 @@ import numpy as np
 logger = logging.getLogger(__name__)
 
 # Colour tier thresholds (normalised scores are in [-1, 1])
-_STRONG_POS   =  0.3
-_MODERATE_POS =  0.1
-_NEGATIVE     = -0.1
+# Lowered to highlight more words for better explainability
+_STRONG_POS   =  0.15   # Top contributors (bright color)
+_MODERATE_POS =  0.05   # Moderate contributors (lighter color)
+_NEGATIVE     = -0.05   # Words that contradict the prediction
 
 
 class EmotionExplainer:
