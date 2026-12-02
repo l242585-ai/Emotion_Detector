@@ -57,8 +57,8 @@ curl -X POST http://localhost:8000/predict \
 ```
 
 ---
-
-## 👤 Member 2 — Gul E Zara (24L-2592) · Frontend (Streamlit)
+ 
+## 👤 Member 2 — Rumesha Naveed (24L-2603) · Frontend (Streamlit)
 
 ### What she will build
 
@@ -86,7 +86,7 @@ streamlit run app.py
 
 ---
 
-## 👤 Member 3 — Rumesha Naveed (24L-2603) · Final Report & Visualisations
+## 👤 Member 3 — Gul E Zara (24L-2592) · Final Report & Visualisations
 
 ### What she will build
 
